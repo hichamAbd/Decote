@@ -28,7 +28,11 @@ The owner is not a developer and works from an iPhone with no Mac. Write to him 
 
 ## Yearly update (scheduled task)
 
-When the BOFiP publishes the indexed amounts (spring) or a new budget passes: update `js/rules.js` (move the provisional year to `status: 'final'`, add the next year), adjust tests, bump the version, run both tests, publish, and tell him in plain words what changed. The scheduled tasks prompts say the same.
+When the BOFiP publishes the indexed amounts (spring) or a new budget passes: update `js/rules.js` (move the provisional year to `status: 'final'`, add the next year to the rules and to `YEAR_LIST`), adjust tests, bump the version, run both tests, publish, and tell him in plain words what changed. The app needs no other change for a new year: its data, the year switch, the "reprendre l'année d'avant" offer and the avis texts all follow `YEAR_LIST` and each year's `status`.
+
+Two scheduled tasks on his account do this unattended (cloud, push notification when done):
+- "Décote : vérifier le budget 2027 publié", once on 4 January 2027: checks the promulgated loi de finances 2027 against the 2026 rules.
+- "Décote : mise à jour des règles fiscales", every 20 February, 20 April and 20 October at 10:47 Paris time: loi de finances, BOFiP indexation (→ final), new PLF (→ add the next year as provisional).
 
 ## House rules (from his app-builder skill)
 
@@ -56,3 +60,4 @@ When the BOFiP publishes the indexed amounts (spring) or a new budget passes: up
 ## Log
 
 - 2026-12-17, version 1: first version.
+- 2026-12-17, version 2: years follow `YEAR_LIST` everywhere (data, copy offer, avis texts), so the scheduled task can add a year by editing `js/rules.js` only.

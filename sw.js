@@ -1,5 +1,5 @@
 // Offline copy of Décote. Bump CACHE with every change (same number as APP_VERSION in js/app.js and version.json).
-const CACHE = 'decote-v1';
+const CACHE = 'decote-v2';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/platform.js', 'js/app.js', 'js/ui.js', 'js/engine.js', 'js/rules.js', 'js/model.js',

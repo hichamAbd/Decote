@@ -4,26 +4,25 @@ import { compute, E } from './engine.js';
 import { blankDossier, cleanDossier, sampleDossier, SITUATIONS } from './model.js';
 import { $, h, icon, glyph, openSheet, closeSheet, isSheetOpen, toast, parseAmount, showAmount } from './ui.js';
 
-const APP_VERSION = 1; // also in version.json and the cache name in sw.js: bump all three together
+const APP_VERSION = 2; // also in version.json and the cache name in sw.js: bump all three together
 const KEY = 'decote.data'; // every key starts with "decote": all his apps share one web address
 const root = document.documentElement;
 
 // ---------- data ----------
 function freshData() {
+  // One file per income year in YEAR_LIST, so a year added to js/rules.js needs no change here.
+  const per = (f) => Object.fromEntries(YEAR_LIST.map((y) => [y, f(y)]));
+  const finals = YEAR_LIST.filter((y) => rulesFor(y).status === 'final');
   return {
-    v: 1, year: 2025, setup: false,
-    dossiers: { 2025: blankDossier(2025), 2026: blankDossier(2026) },
-    sample: { 2025: false, 2026: false },
-    scen: { 2025: [], 2026: [] },
-    checks: { 2025: {}, 2026: {} },
-    avis: { 2025: {}, 2026: {} },
-    wiz: { 2025: 0, 2026: 0 },
+    v: 1, year: finals.length ? finals[finals.length - 1] : YEAR_LIST[0], setup: false,
+    dossiers: per((y) => blankDossier(y)), sample: per(() => false), scen: per(() => []),
+    checks: per(() => ({})), avis: per(() => ({})), wiz: per(() => 0),
   };
 }
 function cleanData(raw) {
   const d = freshData();
   d.setup = raw.setup === true;
-  d.year = YEAR_LIST.includes(raw.year) ? raw.year : 2025;
+  if (YEAR_LIST.includes(raw.year)) d.year = raw.year;
   for (const y of YEAR_LIST) {
     d.dossiers[y] = cleanDossier(raw.dossiers?.[y], y);
     d.sample[y] = raw.sample?.[y] === true;
@@ -210,8 +209,8 @@ function renderSaisie() {
   const d = target(); const y = Y();
   const i = D.wiz[y]; const S = SECTIONS[i];
   p.append(strip());
-  if (!editing && y === 2026 && isEmpty(d) && !isEmpty(D.dossiers[2025])) {
-    p.append(h('div', { class: 'card banner empty-copy' }, icon('copy'), h('span', { text: 'Reprendre ta saisie 2025 comme point de départ ?' }),
+  if (!editing && D.dossiers[y - 1] && isEmpty(d) && !isEmpty(D.dossiers[y - 1])) {
+    p.append(h('div', { class: 'card banner empty-copy' }, icon('copy'), h('span', { text: `Reprendre ta saisie ${y - 1} comme point de départ ?` }),
       h('button', { class: 'btn', type: 'button', text: 'Reprendre', onclick: copyFromPrevious })));
   }
   p.append(h('nav', { class: 'wiz-nav', 'aria-label': 'Étapes de la saisie' }, SECTIONS.map((s, k) => h('button', {
@@ -228,13 +227,13 @@ function renderSaisie() {
 }
 function goSection(k) { D.wiz[Y()] = k; save(); renderSaisie(); window.scrollTo(0, 0); }
 function copyFromPrevious() {
-  const src = D.dossiers[2025];
-  const c = cleanDossier(JSON.parse(JSON.stringify(src)), 2026);
+  const y = Y(); const src = D.dossiers[y - 1];
+  const c = cleanDossier(JSON.parse(JSON.stringify(src)), y);
   c.charges.perPlafond1 = 0; c.charges.perPlafond2 = 0; // a new year has a new plafond
   c.pas = { preleve: 0, acomptes: 0, avance: 0 };
   c.foyer.nonImposablePrec = false;
-  D.dossiers[2026] = c; save(); renderSaisie();
-  toast('Saisie 2025 reprise. Mets à jour les montants de 2026.');
+  D.dossiers[y] = c; save(); renderSaisie();
+  toast(`Saisie ${y - 1} reprise. Mets à jour les montants de ${y}.`);
 }
 
 function renderFoyer(d, rules) {
@@ -286,9 +285,10 @@ function renderRevenus(d, rules) {
     R0[`fr${n}On`] ? moneyRow(`revenus.fr${n}`, 'Total des frais réels', { cs: csFr }) : null,
     moneyRow(`revenus.pen${n}`, 'Retraites et pensions', { cs: csPen, sub: 'Montant imposable prérempli', help: ['Retraites de base et complémentaires, pensions de réversion : le montant imposable prérempli.', `Un abattement de 10 % s’applique, au moins ${E(rules.pensions.min)} par retraité, avec un plafond de ${E(rules.pensions.max)} pour tout le foyer.`], source: SOURCES.pensions }),
   )));
-  if (rules.year === 2026 && (R0.pen1 || R0.pen2)) {
-    out.push(group('Retraites en 2026', card(switchRow('foyer.nonImposablePrec', 'Mon impôt sur les revenus 2025 était sous 61 €', {
-      sub: 'Garde l’ancien plafond de l’abattement', help: [`Le budget 2027 baisse le plafond de l’abattement de 10 % sur les retraites à ${E(rules.pensions.max)} par foyer. Les foyers qui ne payaient pas d’impôt (moins de 61 €) sur leurs revenus 2025 gardent l’ancien plafond, estimé à ${E(rules.pensions.maxNonImposable)}.`], source: SOURCES.pensions,
+  if (rules.pensions.maxNonImposable && (R0.pen1 || R0.pen2)) {
+    const py = rules.year - 1;
+    out.push(group(`Retraites en ${rules.year}`, card(switchRow('foyer.nonImposablePrec', `Mon impôt sur les revenus ${py} était sous 61 €`, {
+      sub: 'Garde l’ancien plafond de l’abattement', help: [`Le plafond de l’abattement de 10 % sur les retraites est de ${E(rules.pensions.max)} par foyer. Les foyers qui ne payaient pas d’impôt (moins de 61 €) sur leurs revenus ${py} gardent l’ancien plafond, estimé à ${E(rules.pensions.maxNonImposable)}.`], source: SOURCES.pensions,
     }))));
   }
   out.push(group('Personne à charge', reveal('pac', 'Une personne à charge a un salaire', { sub: 'Un enfant rattaché qui travaille, par exemple' }, () => [
@@ -360,7 +360,7 @@ function renderAvantages(d, rules) {
         ] : []),
       ], ['reductions.college', 'reductions.lycee', 'reductions.sup', 'reductions.collegeAlt', 'reductions.lyceeAlt', 'reductions.supAlt'])));
     } else {
-      out.push(h('p', { class: 'note', text: 'Frais de scolarité : la réduction est supprimée pour les revenus 2026 (budget 2027).' }));
+      out.push(h('p', { class: 'note', text: 'Frais de scolarité : la réduction est supprimée depuis les revenus 2026 (budget 2027).' }));
     }
   }
   const people = [[1, couple ? 'Déclarant 1' : 'Ma cotisation', '7AC'], ...(couple ? [[2, 'Déclarant 2', '7AE']] : []), ...(d.revenus.pac ? [[3, 'Personne à charge', '7AG']] : [])];
@@ -477,7 +477,7 @@ function openRulesInfo() {
   const rules = R();
   openSheet(`Règles ${rules.year}`, [
     paras([rules.statusNote,
-      rules.status === 'final' ? 'Les montants viennent de la brochure officielle et du BOFiP.' : 'Le barème vient du texte du budget 2027. Les autres montants (plafonds, décote, abattements) sont ceux de 2025 relevés de 2,2 %, en attendant leur publication officielle. Une mise à jour automatique les corrigera.']),
+      rules.detail]),
     srcLink(SOURCES.brochure),
   ]);
 }
@@ -531,9 +531,9 @@ function renderAvis() {
   const p = $('page-avis'); p.textContent = '';
   const y = Y(); const A = D.avis[y];
   p.append(h('h1', { class: 'page-title', text: 'Comparer avec mon avis' }));
-  p.append(h('p', { class: 'lead', text: y === 2025
-    ? 'Recopie les montants de ton avis d’impôt 2026, reçu l’été dernier. Laisse vide ce qui n’y figure pas : Décote compare ligne par ligne et montre la première différence.'
-    : 'Ton avis 2027 arrivera à l’été 2027. En attendant, tu peux recopier le résultat de la simulation officielle, ou ton avis de situation déclarative au printemps.' }));
+  p.append(h('p', { class: 'lead', text: R().status === 'final'
+    ? `Recopie les montants de ton avis d’impôt ${y + 1}, reçu l’été qui suit la déclaration. Laisse vide ce qui n’y figure pas : Décote compare ligne par ligne et montre la première différence.`
+    : `Ton avis ${y + 1} arrivera à l’été ${y + 1}. En attendant, tu peux recopier le résultat de la simulation officielle, ou ton avis de situation déclarative au printemps.` }));
   if (editing) p.append(h('p', { class: 'lead', text: 'La comparaison se fait avec ta propre saisie, pas avec le scénario.' }));
 
   const setA = (k, n) => { if (n == null) delete A[k]; else A[k] = n; save(); renderAvisResult(); };
@@ -816,7 +816,7 @@ function installSteps() {
 function showWelcome() {
   const w = $('welcome'); w.hidden = false;
   $('w-start').onclick = () => { D.setup = true; save(); w.hidden = true; renderAll(); showTab('saisie'); };
-  $('w-sample').onclick = () => { w.hidden = true; loadSample(2025); D.year = 2025; renderAll(); showTab('calcul'); };
+  $('w-sample').onclick = () => { w.hidden = true; loadSample(Y()); renderAll(); showTab('calcul'); };
 }
 
 // ---------- start ----------

@@ -146,7 +146,7 @@ export function compute(d, rules) {
     penNet = penTotal - abatF;
     rows.push({ label: '= pensions nettes imposables', value: penNet, sum: true });
     const flags = [];
-    if (rules.year === 2026) flags.push({ tone: 'info', text: `Budget 2027 : le plafond de cet abattement passe à ${E(rules.pensions.max)} par foyer pour les revenus 2026 (${E(rules.pensions.maxNonImposable)} estimés si ton impôt sur les revenus 2025 était sous 61 €).` });
+    if (rules.pensions.maxNonImposable) flags.push({ tone: 'info', text: `Depuis le budget 2027, le plafond de cet abattement est de ${E(rules.pensions.max)} par foyer (${E(rules.pensions.maxNonImposable)} estimés si ton impôt sur les revenus ${rules.year - 1} était sous 61 €).` });
     steps.push({
       id: 'pensions', title: 'Retraites après abattement de 10 %', value: penNet, rows, cases: penPersons.map((p) => p.penCase),
       why: `Les pensions de retraite ont leur propre abattement de 10 %, avec un minimum de ${E(rules.pensions.min)} par retraité et un plafond pour tout le foyer.`,
@@ -333,7 +333,7 @@ export function compute(d, rules) {
     const s = Rd.college * sc.college + Rd.lycee * sc.lycee + Rd.sup * sc.sup + (Rd.collegeAlt * sc.college + Rd.lyceeAlt * sc.lycee + Rd.supAlt * sc.sup) / 2;
     if (s > 0) { reductions += s; redCases.push('7EA', '7EC', '7EF'); redRows.push({ label: 'Frais de scolarité (collège, lycée, études)', value: -s }); }
   } else if (Rd.college + Rd.lycee + Rd.sup + Rd.collegeAlt + Rd.lyceeAlt + Rd.supAlt > 0) {
-    redFlags.push({ tone: 'warn', text: 'La réduction pour frais de scolarité est supprimée pour les revenus 2026 (budget 2027).' });
+    redFlags.push({ tone: 'warn', text: 'La réduction pour frais de scolarité est supprimée depuis les revenus 2026 (budget 2027).' });
   }
   const redE = eur(reductions);
   const redUsed = min(redE, apresDecote);

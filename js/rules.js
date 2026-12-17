@@ -32,6 +32,7 @@ const Y2025 = {
   status: 'final',
   statusLabel: 'Règles définitives',
   statusNote: 'Loi de finances pour 2026 (19 février 2026) et BOFiP du 7 avril 2026.',
+  detail: 'Les montants viennent de la brochure officielle et du BOFiP.',
   bareme: [
     { upto: 11600, rate: 0 },
     { upto: 29579, rate: 0.11 },
@@ -66,6 +67,7 @@ const Y2026 = {
   status: 'provisional',
   statusLabel: 'Règles provisoires',
   statusNote: 'Budget 2027 adopté par 49.3 en décembre 2026 : barème connu, autres montants estimés (+2,2 %) en attendant le BOFiP.',
+  detail: 'Le barème vient du texte du budget 2027. Les autres montants (plafonds, décote, abattements) sont ceux de 2025 relevés de 2,2 %, en attendant leur publication officielle. Une mise à jour automatique les corrigera.',
   bareme: [
     { upto: 11855, rate: 0 },
     { upto: 30230, rate: 0.11 },
