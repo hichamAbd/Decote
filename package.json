@@ -1,0 +1,9 @@
+{
+  "name": "decote",
+  "private": true,
+  "type": "module",
+  "description": "Only for the tests. The app itself has no build step.",
+  "scripts": {
+    "test": "node tests/engine.test.js"
+  }
+}
